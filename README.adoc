@@ -22,16 +22,19 @@ express.
 * `postscript.parg` — the grammar source (the contract); each rule
   cites the guide page it derives from
 * `postscript.json` — the compiled artifact (checksummed envelope),
-  compiled with the released parsanol:
+  compiled with Parsanol 1.3.109, the supported downstream reader:
 +
 ----
-parsanol parg compile postscript.parg -o postscript.json
+parsanol _1.3.109_ parg compile postscript.parg -o postscript.json
 ----
 
 == CI
 
-CI installs the released `parsanol` gem and runs, on every push/PR:
+CI installs the artifact's recorded compiler version and the supported
+Parsanol 1.3.109 reader and runs, on every push/PR:
 
+* checksum loading and the committed artifact's embedded tests with
+  Parsanol 1.3.109 (native mode)
 * `parsanol parg test postscript.parg` — the grammar's embedded
   accept/reject smoke tests
 * a fresh compile checked for *payload parity* against the committed
