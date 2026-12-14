@@ -14,12 +14,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
-      # '3.4' must match claricle/postscript's grammar.yml: the artifact's
-      # unicode_tables payload key embeds the compiling interpreter's exact
-      # version ("onigmo (Ruby X.Y.Z)"), so payload parity only holds when
-      # both repos compile and verify under the same ruby. Bumping this
-      # (or the patch setup-ruby resolves) requires recompiling
-      # postscript.json.
+      # Keep the interpreter aligned with claricle/postscript's grammar.yml.
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.4'
@@ -30,6 +25,18 @@ jobs:
       - run: gem install parsanol --no-document -v "$(ruby -rjson -e 'print JSON.parse(File.read("postscript.json"))["compiler_version"]')"
       - name: Grammar tests (embedded accept/reject)
         run: parsanol parg test postscript.parg
+      - name: Validate committed artifact with supported runtime
+        run: |
+          ruby -e '
+            gem "parsanol", "1.3.109"
+            require "parsanol"
+            require "parsanol/parg"
+            artifact = Parsanol::PARG::Artifact.load("postscript.json")
+            abort "artifact source drift" unless artifact.fresh_against?(File.read("postscript.parg"))
+            failures = artifact.run_tests
+            abort failures.join("\n") unless failures.empty?
+            puts "checksum validated; #{artifact.envelope.fetch("tests").length} artifact tests passed"
+          '
       - name: Compile and verify committed artifact payload
         run: |
           parsanol parg compile postscript.parg -o /tmp/fresh.json
