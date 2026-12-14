@@ -14,7 +14,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
-      # Keep the interpreter aligned with claricle/postscript's grammar.yml.
+      # Match claricle/postscript's grammar.yml Ruby series.
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.4'
@@ -23,20 +23,19 @@ jobs:
       # payload-parity check on every parsanol patch release. Mirrors
       # etassia-grammar's CI contract and claricle/postscript's grammar.yml.
       - run: gem install parsanol --no-document -v "$(ruby -rjson -e 'print JSON.parse(File.read("postscript.json"))["compiler_version"]')"
-      - name: Grammar tests (embedded accept/reject)
-        run: parsanol parg test postscript.parg
-      - name: Validate committed artifact with supported runtime
+      - name: Verify artifact with supported reader
         run: |
+          gem install parsanol --no-document -v 1.3.109
           ruby -e '
             gem "parsanol", "1.3.109"
-            require "parsanol"
             require "parsanol/parg"
             artifact = Parsanol::PARG::Artifact.load("postscript.json")
-            abort "artifact source drift" unless artifact.fresh_against?(File.read("postscript.parg"))
-            failures = artifact.run_tests
+            failures = artifact.run_tests(mode: :native)
             abort failures.join("\n") unless failures.empty?
-            puts "checksum validated; #{artifact.envelope.fetch("tests").length} artifact tests passed"
+            puts "Parsanol 1.3.109 checksum and artifact tests OK"
           '
+      - name: Grammar tests (embedded accept/reject)
+        run: parsanol parg test postscript.parg
       - name: Compile and verify committed artifact payload
         run: |
           parsanol parg compile postscript.parg -o /tmp/fresh.json
